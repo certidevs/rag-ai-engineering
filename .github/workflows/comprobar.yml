@@ -1,0 +1,33 @@
+name: comprobar
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+      - name: Configurar caché de embeddings locales
+        run: echo "FASTEMBED_CACHE_PATH=$HOME/.cache/fastembed" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+      - name: Instalar bibliotecas
+        run: uv sync
+      - name: Descargar los datos
+        run: uv run python datos/descargar.py
+      - name: Ejecutar pruebas de piezas reutilizables
+        run: uv run pytest -q
+      - name: Comprobar prácticas
+        run: uv run python herramientas/comprobar_practicas.py
+      - name: Compilar ejemplos y ejecutar cuadernos locales
+        run: uv run python herramientas/comprobar_cuadernos.py
+      - name: Compilar scripts de las lecciones
+        run: uv run python -m compileall -q 01-fundamentos 02-documentos 03-embeddings 04-recuperacion 05-respuesta 06-avanzado 07-evaluacion 08-produccion

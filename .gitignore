@@ -1,0 +1,20 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
+
+# Datos descargados y artefactos generados
+datos/*
+!datos/descargar.py
+*.sqlite
+indice*/
+corpus.jsonl
+informe*.json
+salidas/
