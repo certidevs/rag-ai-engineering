@@ -2,24 +2,29 @@
 name = "rag-ai-engineering"
 version = "0.1.0"
 description = "Código, datos y prácticas del curso de RAG de CertiDevs"
-requires-python = ">=3.12,<3.14"
+requires-python = "==3.14.*"
 dependencies = [
     "anthropic>=0.52",
     "beautifulsoup4>=4.13",
+    "docling",
     "fastapi>=0.115",
     "fastembed>=0.7",
     "ipykernel>=6.29",
+    "ipywidgets",
+    "markitdown[pdf,docx]",
     "matplotlib>=3.9",
     "networkx>=3.4",
     "numpy>=2.1",
     "openai>=1.75",
     "pandas>=2.2",
     "pillow>=11.0",
-    "pypdf>=5.4",
+    "pypdf>=5.4,<7.2",
+    "pypdfium2",
     "python-docx>=1.1",
     "python-dotenv>=1.0",
-    "qdrant-client>=1.13",
+    "qdrant-client>=1.21",
     "tiktoken>=0.9",
+    "transformers",
     "uvicorn>=0.34",
 ]
 

@@ -2,9 +2,10 @@
 
 - cargar_corpus(ruta): lee corpus.jsonl y deja fuera las versiones sustituidas.
 - Indice(corpus, idioma, carpeta): guarda por cada fragmento un vector denso (por
-  significado) y otro disperso (BM25, por palabras).
-- Indice.buscar(pregunta, k, modo): los k fragmentos con más puntuación. modo puede ser
-  "significado", "palabras" o "hibrida", que fusiona las dos listas con RRF.
+  significado), otro disperso (BM25, por palabras) y su nivel de acceso.
+- Indice.buscar(pregunta, k, modo, perfil): los k fragmentos con más puntuación. modo
+  puede ser "significado", "palabras" o "hibrida", que fusiona las dos listas con RRF.
+  Con un perfil, Qdrant solo puntúa los fragmentos que ese perfil puede ver.
 """
 
 import json
@@ -17,6 +18,11 @@ from qdrant_client import QdrantClient, models
 
 MODELO = "jinaai/jina-embeddings-v2-base-es"
 COLECCION = "brujula"
+ACCESOS_POR_PERFIL = {
+    "cliente": ["publico"],
+    "empleado": ["publico", "interno"],
+    "direccion": ["publico", "interno", "direccion"],
+}
 
 
 def cargar_corpus(ruta: Path = Path("corpus.jsonl")) -> list[dict]:
@@ -29,6 +35,14 @@ def disperso(vector) -> models.SparseVector:
     return models.SparseVector(
         indices=vector.indices.tolist(), values=vector.values.tolist()
     )
+
+
+def filtro_de(perfil: str | None) -> models.Filter | None:
+    if perfil is None:
+        return None
+    accesos = ACCESOS_POR_PERFIL[perfil]
+    condicion = models.FieldCondition(key="acceso", match=models.MatchAny(any=accesos))
+    return models.Filter(must=[condicion])
 
 
 class Indice:
@@ -63,13 +77,20 @@ class Indice:
                 models.PointStruct(
                     id=i,
                     vector={"significado": d.tolist(), "palabras": disperso(p)},
-                    payload={"fuente": f["fuente"], "texto": f["texto"]},
+                    payload={
+                        "fuente": f["fuente"],
+                        "acceso": f["acceso"],
+                        "texto": f["texto"],
+                    },
                 )
                 for i, (f, (d, p)) in enumerate(zip(corpus, vectores))
             ],
         )
 
-    def buscar(self, pregunta: str, k: int = 5, modo: str = "hibrida") -> list[dict]:
+    def buscar(
+        self, pregunta: str, k: int = 5, modo: str = "hibrida", perfil: str | None = None
+    ) -> list[dict]:
+        filtro = filtro_de(perfil)
         consultas = {}
         if modo != "palabras":
             consultas["significado"] = next(self.denso.embed([pregunta])).tolist()
@@ -78,7 +99,7 @@ class Indice:
         if modo == "hibrida":
             peticion = {
                 "prefetch": [
-                    models.Prefetch(query=consulta, using=nombre, limit=20)
+                    models.Prefetch(query=consulta, using=nombre, limit=20, filter=filtro)
                     for nombre, consulta in consultas.items()
                 ],
                 "query": models.FusionQuery(fusion=models.Fusion.RRF),
@@ -86,6 +107,6 @@ class Indice:
         else:
             peticion = {"query": consultas[modo], "using": modo}
         respuesta = self.cliente.query_points(
-            collection_name=COLECCION, limit=k, **peticion
+            collection_name=COLECCION, limit=k, query_filter=filtro, **peticion
         )
         return [{**p.payload, "puntuacion": p.score} for p in respuesta.points]

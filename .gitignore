@@ -13,8 +13,13 @@ __pycache__/
 # Datos descargados y artefactos generados
 datos/*
 !datos/descargar.py
+datos_*/
 *.sqlite
 indice*/
-corpus.jsonl
+corpus*.jsonl
+preguntas_registro.jsonl
+registro.jsonl
+estado.json
+qdrant.env
 informe*.json
 salidas/

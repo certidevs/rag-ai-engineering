@@ -4,6 +4,7 @@
 - cargar(carpeta): devuelve {ruta relativa: texto} de todos los documentos de la carpeta.
 """
 
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -38,14 +39,18 @@ def extraer_pdf(ruta: Path) -> str:
 
     Las líneas del índice, en la segunda página, marcan los títulos.
     """
-    paginas = [pagina.extract_text().splitlines() for pagina in PdfReader(ruta).pages]
+    paginas = [
+        [re.sub(r" ?Página \d+$", "", x) for x in pagina.extract_text().splitlines()]
+        for pagina in PdfReader(ruta).pages
+    ]
     veces = Counter(linea for pagina in paginas for linea in set(pagina))
     repetidas = {linea for linea, n in veces.items() if n > len(paginas) / 2}
-    titulos = {linea for linea in paginas[1] if len(linea) > 3} - repetidas
+    indice = [re.sub(r"^\d+", "", linea) for linea in paginas[1]]
+    titulos = {linea for linea in indice if len(linea) > 3} - repetidas
     lineas = []
     for pagina in paginas[:1] + paginas[2:]:
         for linea in pagina:
-            if linea in repetidas or linea.startswith("Página "):
+            if not linea or linea in repetidas:
                 continue
             lineas.append(f"\n## {linea}\n" if linea in titulos else linea)
     return "\n".join(lineas).strip()
